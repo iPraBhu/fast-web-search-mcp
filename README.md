@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/version-0.1.0-blue" alt="Version">
   <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen" alt="Node.js">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
-  <img src="https://img.shields.io/badge/tests-177%20passing-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-183%20passing-brightgreen" alt="Tests">
   <img src="https://img.shields.io/badge/MCP-1.29.0-orange" alt="MCP SDK">
   <img src="https://img.shields.io/badge/typescript-6.0-blue" alt="TypeScript">
   <img src="https://img.shields.io/badge/build-passing-brightgreen" alt="Build">
@@ -510,7 +510,7 @@ npm test
 |--------|-------------|
 | `npm run build` | Production build with tsup |
 | `npm run dev` | Development mode with tsx |
-| `npm test` | Run full test suite (177 tests) |
+| `npm test` | Run full test suite (183 tests) |
 | `npm run test:unit` | Unit tests only |
 | `npm run test:security` | Security tests only |
 | `npm run typecheck` | TypeScript type checking |
@@ -536,7 +536,7 @@ fast-web-search-mcp/
 │   └── index.ts            # Entry point
 ├── test/
 │   ├── fixtures/           # HTML fixtures for parser tests
-│   └── unit/               # Unit tests (177 tests)
+│   └── unit/               # Unit tests (183 tests)
 ├── docs/                   # Documentation and ADRs
 └── examples/               # Config examples
 ```

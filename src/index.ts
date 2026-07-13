@@ -11,7 +11,7 @@ import { getLogger, resetLogger } from "./observability/logger.js";
 import { createServer } from "./server/create-server.js";
 import { registerTools } from "./server/register-tools.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 function handleCliArgs(): void {
   const args = process.argv.slice(2);

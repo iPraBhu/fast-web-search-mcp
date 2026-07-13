@@ -123,22 +123,55 @@ const PRIVATE_IP_PATTERNS = [
   /^240\./, // Reserved
 ];
 
+// IPv6 private/reserved address prefixes (normalized lowercase, no brackets)
+const PRIVATE_IPV6_PREFIXES = [
+  "::1", // Loopback
+  "::0", // Unspecified
+  "fc", "fd", // Unique Local Address (fc00::/7)
+  "fe8", "fe9", "fea", "feb", // Link-local (fe80::/10)
+  "ff", // Multicast (ff00::/8)
+];
+
+// IPv4-mapped IPv6 patterns: ::ffff:127.x, ::ffff:10.x, etc.
+const IPV4_MAPPED_PRIVATE_PATTERNS = [
+  /^::ffff:127\./,
+  /^::ffff:10\./,
+  /^::ffff:172\.(1[6-9]|2\d|3[01])\./,
+  /^::ffff:192\.168\./,
+  /^::ffff:169\.254\./,
+  /^::ffff:0\./,
+];
+
 const PRIVATE_HOSTS = new Set(["localhost", "localhost.", "*.localhost"]);
 
 /**
  * Check if a hostname is a private/reserved address.
  */
 export function isPrivateHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, ""); // Strip brackets
 
   // Check exact matches
   if (PRIVATE_HOSTS.has(lower) || lower.endsWith(".localhost")) {
     return true;
   }
 
-  // Check IPv6 loopback
-  if (lower === "::1" || lower === "[::1]") {
+  // Check IPv6 loopback and unspecified
+  if (lower === "::1" || lower === "::0" || lower === "0:0:0:0:0:0:0:0" || lower === "0:0:0:0:0:0:0:1") {
     return true;
+  }
+
+  // Check IPv4-mapped IPv6 (e.g., ::ffff:127.0.0.1)
+  for (const pattern of IPV4_MAPPED_PRIVATE_PATTERNS) {
+    if (pattern.test(lower)) {
+      return true;
+    }
+  }
+
+  // Check IPv6 private prefixes
+  for (const prefix of PRIVATE_IPV6_PREFIXES) {
+    if (lower.startsWith(prefix)) {
+      return true;
+    }
   }
 
   // Check IPv4 patterns

@@ -1,13 +1,12 @@
 {
   "name": "fast-web-search-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A fast, lightweight, local MCP server for free web search and webpage extraction.",
   "type": "module",
+  "main": "./dist/index.js",
   "bin": {
     "fast-web-search-mcp": "./dist/index.js"
   },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "files": [
     "dist",
     "README.md",

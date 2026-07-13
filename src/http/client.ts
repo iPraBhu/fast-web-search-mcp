@@ -6,6 +6,7 @@
 import { getHeaders } from "./headers.js";
 import { HttpError, HttpTimeoutError, HttpBodyLimitError, HttpRedirectError } from "./errors.js";
 import { getLogger } from "../observability/logger.js";
+import { isPrivateHost } from "../utils/domains.js";
 
 export interface HttpRequestOptions {
   url: string;
@@ -74,12 +75,26 @@ export async function httpFetch(options: HttpRequestOptions): Promise<HttpRespon
         }
 
         // Resolve relative redirects
+        let redirectUrl: URL;
         try {
-          const redirectUrl = new URL(location, currentUrl);
-          currentUrl = redirectUrl.toString();
+          redirectUrl = new URL(location, currentUrl);
         } catch {
           throw new HttpError("Invalid redirect URL", response.status, url);
         }
+
+        // Validate redirect target is not a private/reserved address (SSRF protection)
+        const redirectHost = redirectUrl.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+        if (redirectUrl.protocol !== "http:" && redirectUrl.protocol !== "https:") {
+          throw new HttpError("Redirect to non-HTTP scheme blocked", response.status, url);
+        }
+        if (isPrivateHost(redirectHost)) {
+          throw new HttpError("Redirect to private/reserved network blocked", response.status, url);
+        }
+        if (redirectUrl.username || redirectUrl.password) {
+          throw new HttpError("Redirect with credentials blocked", response.status, url);
+        }
+
+        currentUrl = redirectUrl.toString();
 
         logger.debug("HTTP redirect", { from: new URL(url).hostname, to: new URL(currentUrl).hostname });
         continue;

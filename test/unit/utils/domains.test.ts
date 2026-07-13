@@ -162,6 +162,42 @@ describe("isPrivateHost", () => {
     expect(isPrivateHost("100.127.255.255")).toBe(true);
   });
 
+  it("detects IPv6 Unique Local Addresses (ULA)", () => {
+    expect(isPrivateHost("fc00::1")).toBe(true);
+    expect(isPrivateHost("fd00::1")).toBe(true);
+    expect(isPrivateHost("fc12:3456:789a:bcde::1")).toBe(true);
+  });
+
+  it("detects IPv6 link-local addresses", () => {
+    expect(isPrivateHost("fe80::1")).toBe(true);
+    expect(isPrivateHost("fe80::1%eth0")).toBe(true);
+    expect(isPrivateHost("febf::1")).toBe(true);
+  });
+
+  it("detects IPv6 multicast", () => {
+    expect(isPrivateHost("ff02::1")).toBe(true);
+    expect(isPrivateHost("ff00::1")).toBe(true);
+  });
+
+  it("detects IPv6 unspecified address", () => {
+    expect(isPrivateHost("::0")).toBe(true);
+    expect(isPrivateHost("0:0:0:0:0:0:0:0")).toBe(true);
+  });
+
+  it("detects IPv4-mapped IPv6 private addresses", () => {
+    expect(isPrivateHost("::ffff:127.0.0.1")).toBe(true);
+    expect(isPrivateHost("::ffff:10.0.0.1")).toBe(true);
+    expect(isPrivateHost("::ffff:192.168.1.1")).toBe(true);
+    expect(isPrivateHost("::ffff:172.16.0.1")).toBe(true);
+    expect(isPrivateHost("::ffff:169.254.1.1")).toBe(true);
+    expect(isPrivateHost("::ffff:0.0.0.0")).toBe(true);
+  });
+
+  it("detects localhost subdomains", () => {
+    expect(isPrivateHost("sub.localhost")).toBe(true);
+    expect(isPrivateHost("deep.sub.localhost")).toBe(true);
+  });
+
   it("does not flag public IPs", () => {
     expect(isPrivateHost("8.8.8.8")).toBe(false);
     expect(isPrivateHost("1.1.1.1")).toBe(false);

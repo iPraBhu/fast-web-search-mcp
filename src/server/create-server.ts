@@ -11,12 +11,12 @@ export function createServer(_config: AppConfig): McpServer {
 
   const server = new McpServer({
     name: "fast-web-search-mcp",
-    version: "0.1.0",
+    version: "0.1.1",
   });
 
   logger.info("MCP server created", {
     name: "fast-web-search-mcp",
-    version: "0.1.0",
+    version: "0.1.1",
   });
 
   return server;
