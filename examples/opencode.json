@@ -1,0 +1,15 @@
+{
+  "mcp": {
+    "fast-web-search": {
+      "type": "local",
+      "command": ["fast-web-search-mcp"],
+      "enabled": true,
+      "environment": {
+        "FWSMCP_DEFAULT_REGION": "us-en",
+        "FWSMCP_DEFAULT_LANGUAGE": "en",
+        "FWSMCP_REDACT_QUERIES": "true",
+        "FWSMCP_SAFE_SEARCH": "moderate"
+      }
+    }
+  }
+}

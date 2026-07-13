@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "region": "us-en",
+    "language": "en",
+    "safeSearch": "moderate"
+  },
+  "providers": {
+    "order": ["duckduckgo", "bing", "wikipedia"],
+    "strategy": "fallback"
+  },
+  "cache": {
+    "enabled": true,
+    "maxEntries": 250,
+    "searchTtlMs": 900000,
+    "newsTtlMs": 300000,
+    "pageTtlMs": 1800000
+  },
+  "limits": {
+    "maxSearchResults": 25,
+    "maxFetchCharacters": 100000,
+    "maxConcurrentSearches": 2,
+    "maxConcurrentFetches": 3
+  },
+  "privacy": {
+    "redactQueriesInLogs": true
+  }
+}
