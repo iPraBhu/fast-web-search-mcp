@@ -11,9 +11,50 @@ import { getLogger, resetLogger } from "./observability/logger.js";
 import { createServer } from "./server/create-server.js";
 import { registerTools } from "./server/register-tools.js";
 
+const VERSION = "0.1.0";
+
+function handleCliArgs(): void {
+  const args = process.argv.slice(2);
+
+  if (args.includes("--version") || args.includes("-v")) {
+    console.log(VERSION);
+    process.exit(0);
+  }
+
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(`
+fast-web-search-mcp v${VERSION}
+
+A fast, lightweight, local MCP server for free web search and webpage extraction.
+
+USAGE
+  fast-web-search-mcp              Start the MCP server (stdio transport)
+  fast-web-search-mcp --version    Print version and exit
+  fast-web-search-mcp --help       Show this help message
+
+ENVIRONMENT VARIABLES
+  FWSMCP_LOG_LEVEL                 Log level: debug, info, warn, error (default: warn)
+  FWSMCP_DEFAULT_REGION            Default region code (default: us-en)
+  FWSMCP_DEFAULT_LANGUAGE          Default language code (default: en)
+  FWSMCP_PROVIDERS                 Comma-separated providers (default: duckduckgo,bing,wikipedia)
+  FWSMCP_PROVIDER_STRATEGY         Strategy: fallback or merge (default: fallback)
+  FWSMCP_CACHE_ENABLED             Enable cache: true or false (default: true)
+  FWSMCP_SEARXNG_URL               Optional SearXNG instance URL
+  FWSMCP_DIAGNOSTICS_ENABLED       Enable diagnostics tool (default: false)
+
+See https://github.com/iPraBhu/fast-web-search-mcp for full documentation.
+`);
+    process.exit(0);
+  }
+}
+
 async function main(): Promise<void> {
+  // Handle CLI flags before starting MCP server
+  handleCliArgs();
+
   // Load configuration
   const config = await loadConfig();
+
   const logger = getLogger({
     level: config.logLevel as "debug" | "info" | "warn" | "error",
     format: config.logFormat as "text" | "json",
