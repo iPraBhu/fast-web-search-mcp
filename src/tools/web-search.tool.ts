@@ -1,9 +1,7 @@
 /**
  * web_search MCP tool — search the general web.
  *
- * Phase 1: Stub that validates input and returns a placeholder.
- * Phase 2: Connect to DuckDuckGo provider.
- * Phase 3: Full orchestrator with caching, dedup, etc.
+ * Uses the orchestrator pipeline with DuckDuckGo + Bing fallback.
  */
 
 import { z } from "zod";
@@ -12,11 +10,19 @@ import type { AppConfig } from "../config/load-config.js";
 import { getLogger } from "../observability/logger.js";
 import { SearchInputSchema } from "../schemas/config.schema.js";
 import { DuckDuckGoProvider } from "../providers/duckduckgo/duckduckgo.provider.js";
-import { normalizeResults } from "../search/normalize.js";
+import { BingProvider } from "../providers/bing/bing.provider.js";
+import { MemoryCache } from "../cache/memory-cache.js";
+import { orchestrateSearch } from "../search/orchestrator.js";
+
+// Module-level singletons
+let initialized = false;
+const providers = [new DuckDuckGoProvider(), new BingProvider()];
+const cache = new MemoryCache(250);
 
 export function registerWebSearchTool(server: McpServer, config: AppConfig): void {
-  // Phase 2: Single provider — Phase 3 adds registry and fallback
-  const ddg = new DuckDuckGoProvider();
+  if (!initialized) {
+    initialized = true;
+  }
 
   server.tool(
     "web_search",
@@ -63,7 +69,6 @@ export function registerWebSearchTool(server: McpServer, config: AppConfig): voi
     },
     async (args) => {
       const logger = getLogger();
-      const startTime = Date.now();
 
       logger.info("web_search called", {
         query: config.redactQueries ? "[REDACTED]" : args.query,
@@ -92,15 +97,15 @@ export function registerWebSearchTool(server: McpServer, config: AppConfig): voi
 
       const input = parseResult.data;
 
-      // Execute search with DuckDuckGo provider
-      const providerContext = {
-        timeoutMs: input.timeout_ms ?? config.providerTimeoutMs,
-        safeSearch: input.safe_search,
-        region: input.region,
-        language: input.language,
-      };
+      // Filter to requested providers
+      let activeProviders = providers;
+      if (input.providers && input.providers.length > 0) {
+        activeProviders = providers.filter((p) => input.providers!.includes(p.id));
+        if (activeProviders.length === 0) activeProviders = providers;
+      }
 
-      const providerResponse = await ddg.search(
+      // Run through orchestrator
+      const orchestrationResult = await orchestrateSearch(
         {
           query: input.query,
           maxResults: input.max_results,
@@ -110,33 +115,26 @@ export function registerWebSearchTool(server: McpServer, config: AppConfig): voi
           safeSearch: input.safe_search,
           includeDomains: input.include_domains,
           excludeDomains: input.exclude_domains,
+          deduplicate: input.deduplicate,
+          timeoutMs: input.timeout_ms,
         },
-        providerContext,
+        {
+          providers: activeProviders,
+          strategy: input.strategy,
+          cache,
+          config,
+        },
       );
 
-      // Normalize results
-      const normalizedResults = normalizeResults(providerResponse.results, {
-        provider: providerResponse.provider,
-        sourceType: "web",
-      });
-
-      // Build output
+      // Build MCP output
       const output = {
-        query: input.query,
-        results: normalizedResults,
-        provider_attempts: [
-          {
-            provider: providerResponse.provider,
-            success: providerResponse.results.length > 0,
-            duration_ms: providerResponse.durationMs,
-            result_count: providerResponse.results.length,
-            warnings: providerResponse.warnings,
-          },
-        ],
-        cached: false,
-        partial: providerResponse.warnings.length > 0,
-        warnings: providerResponse.warnings,
-        duration_ms: Date.now() - startTime,
+        query: orchestrationResult.query,
+        results: orchestrationResult.results,
+        provider_attempts: orchestrationResult.providerAttempts,
+        cached: orchestrationResult.cached,
+        partial: orchestrationResult.partial,
+        warnings: orchestrationResult.warnings,
+        duration_ms: orchestrationResult.durationMs,
       };
 
       return {
