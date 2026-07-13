@@ -44,10 +44,14 @@ export class BingProvider implements SearchProvider {
 
     params.set("q", query);
 
-    // Safe search
+    // Safe search — Bing uses 'adlt' parameter (adult level)
     const safeSearch = request.safeSearch || context.safeSearch;
-    const safeMap: Record<string, string> = { off: "off", moderate: "moderate", strict: "strict" };
-    params.set("filt", safeMap[safeSearch] || "moderate");
+    if (safeSearch === "strict") {
+      params.set("adlt", "strict");
+    } else if (safeSearch === "off") {
+      params.set("adlt", "off");
+    }
+    // moderate is Bing's default, no parameter needed
 
     // Count
     params.set("count", String(Math.min(request.maxResults, 20)));

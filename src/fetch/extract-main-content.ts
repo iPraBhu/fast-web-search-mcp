@@ -5,6 +5,7 @@
  * with fallbacks for <main>, <article>, and body text.
  */
 
+import type { CheerioAPI } from "cheerio";
 import * as cheerio from "cheerio";
 
 export interface ExtractedContent {
@@ -53,7 +54,7 @@ export async function extractMainContent(html: string, url: string): Promise<Ext
     return {
       ...meta,
       content: mainContent,
-      textContent: stripTags(mainContent),
+      textContent: stripTags($, mainContent),
     };
   }
 
@@ -63,7 +64,7 @@ export async function extractMainContent(html: string, url: string): Promise<Ext
     return {
       ...meta,
       content: articleContent,
-      textContent: stripTags(articleContent),
+      textContent: stripTags($, articleContent),
     };
   }
 
@@ -72,11 +73,11 @@ export async function extractMainContent(html: string, url: string): Promise<Ext
   return {
     ...meta,
     content: bodyContent,
-    textContent: stripTags(bodyContent),
+    textContent: stripTags($, bodyContent),
   };
 }
 
-function extractMetadata($: cheerio.CheerioAPI, url: string): Omit<ExtractedContent, "content" | "textContent"> {
+function extractMetadata($: CheerioAPI, url: string): Omit<ExtractedContent, "content" | "textContent"> {
   const title =
     $("meta[property='og:title']").attr("content") ||
     $("title").text().trim() ||
@@ -112,7 +113,7 @@ function extractMetadata($: cheerio.CheerioAPI, url: string): Omit<ExtractedCont
   };
 }
 
-function extractBySelector($: cheerio.CheerioAPI, selector: string): string | null {
+function extractBySelector($: CheerioAPI, selector: string): string | null {
   const $el = $(selector).first();
   if ($el.length === 0) return null;
 
@@ -122,8 +123,11 @@ function extractBySelector($: cheerio.CheerioAPI, selector: string): string | nu
   return htmlStr && htmlStr.trim().length > 50 ? htmlStr : null;
 }
 
-function stripTags(htmlStr: string): string {
-  return cheerio.load(htmlStr)("*")
+/**
+ * Strip HTML tags from a string, reusing an existing cheerio instance.
+ */
+function stripTags($: CheerioAPI, htmlStr: string): string {
+  return $(htmlStr)
     .text()
     .replace(/\s+/g, " ")
     .trim();
