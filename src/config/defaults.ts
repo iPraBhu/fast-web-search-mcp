@@ -39,7 +39,7 @@ export const DEFAULTS = {
 
   // Cache
   cacheEnabled: true,
-  searchCacheTtlMs: 900_000, // 15 minutes
+  searchCacheTtlMs: 120_000, // 2 minutes
   newsCacheTtlMs: 300_000, // 5 minutes
   pageCacheTtlMs: 1_800_000, // 30 minutes
   cacheMaxEntries: 250,
