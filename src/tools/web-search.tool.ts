@@ -11,8 +11,13 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AppConfig } from "../config/load-config.js";
 import { getLogger } from "../observability/logger.js";
 import { SearchInputSchema } from "../schemas/config.schema.js";
+import { DuckDuckGoProvider } from "../providers/duckduckgo/duckduckgo.provider.js";
+import { normalizeResults } from "../search/normalize.js";
 
-export function registerWebSearchTool(server: McpServer, _config: AppConfig): void {
+export function registerWebSearchTool(server: McpServer, config: AppConfig): void {
+  // Phase 2: Single provider — Phase 3 adds registry and fallback
+  const ddg = new DuckDuckGoProvider();
+
   server.tool(
     "web_search",
     "Search the general web and return normalized results.",
@@ -61,7 +66,7 @@ export function registerWebSearchTool(server: McpServer, _config: AppConfig): vo
       const startTime = Date.now();
 
       logger.info("web_search called", {
-        query: _config.redactQueries ? "[REDACTED]" : args.query,
+        query: config.redactQueries ? "[REDACTED]" : args.query,
         maxResults: args.max_results,
       });
 
@@ -85,14 +90,52 @@ export function registerWebSearchTool(server: McpServer, _config: AppConfig): vo
         };
       }
 
-      // Phase 1: Stub response — Phase 2 will replace with real provider
+      const input = parseResult.data;
+
+      // Execute search with DuckDuckGo provider
+      const providerContext = {
+        timeoutMs: input.timeout_ms ?? config.providerTimeoutMs,
+        safeSearch: input.safe_search,
+        region: input.region,
+        language: input.language,
+      };
+
+      const providerResponse = await ddg.search(
+        {
+          query: input.query,
+          maxResults: input.max_results,
+          timeRange: input.time_range,
+          region: input.region,
+          language: input.language,
+          safeSearch: input.safe_search,
+          includeDomains: input.include_domains,
+          excludeDomains: input.exclude_domains,
+        },
+        providerContext,
+      );
+
+      // Normalize results
+      const normalizedResults = normalizeResults(providerResponse.results, {
+        provider: providerResponse.provider,
+        sourceType: "web",
+      });
+
+      // Build output
       const output = {
-        query: args.query,
-        results: [],
-        provider_attempts: [],
+        query: input.query,
+        results: normalizedResults,
+        provider_attempts: [
+          {
+            provider: providerResponse.provider,
+            success: providerResponse.results.length > 0,
+            duration_ms: providerResponse.durationMs,
+            result_count: providerResponse.results.length,
+            warnings: providerResponse.warnings,
+          },
+        ],
         cached: false,
-        partial: false,
-        warnings: ["Stub implementation — provider not yet connected"],
+        partial: providerResponse.warnings.length > 0,
+        warnings: providerResponse.warnings,
         duration_ms: Date.now() - startTime,
       };
 
