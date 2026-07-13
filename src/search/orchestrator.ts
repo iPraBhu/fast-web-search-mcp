@@ -108,7 +108,7 @@ export async function orchestrateSearch(
       for (const provider of providers) {
         if (allResults.length >= request.maxResults) break;
 
-        const attempt = await executeProvider(provider, {
+        const { attempt, results: providerResults } = await executeProvider(provider, {
           query: request.query,
           maxResults: request.maxResults - allResults.length,
           timeRange: request.timeRange,
@@ -119,6 +119,7 @@ export async function orchestrateSearch(
           excludeDomains: request.excludeDomains,
         }, providerContext);
 
+        allResults.push(...providerResults);
         providerAttempts.push(attempt);
 
         if (attempt.success) {
@@ -135,7 +136,7 @@ export async function orchestrateSearch(
     } else {
       // Merge strategy — query top providers concurrently
       const topProviders = providers.slice(0, 2);
-      const results = await Promise.allSettled(
+      const settled = await Promise.allSettled(
         topProviders.map((provider) =>
           executeProvider(provider, {
             query: request.query,
@@ -150,14 +151,15 @@ export async function orchestrateSearch(
         ),
       );
 
-      for (const result of results) {
+      for (const result of settled) {
         if (result.status === "fulfilled") {
-          providerAttempts.push(result.value);
-          if (result.value.success) {
-            rateLimiter.reportSuccess(result.value.provider);
+          allResults.push(...result.value.results);
+          providerAttempts.push(result.value.attempt);
+          if (result.value.attempt.success) {
+            rateLimiter.reportSuccess(result.value.attempt.provider);
           } else {
             partial = true;
-            warnings.push(...(result.value.warnings ?? []));
+            warnings.push(...(result.value.attempt.warnings ?? []));
           }
         } else {
           partial = true;
@@ -205,11 +207,16 @@ export async function orchestrateSearch(
   });
 }
 
+interface ProviderExecutionResult {
+  attempt: ProviderAttempt;
+  results: SearchResult[];
+}
+
 async function executeProvider(
   provider: SearchProvider,
   request: ProviderSearchRequest,
   context: ProviderContext,
-): Promise<ProviderAttempt> {
+): Promise<ProviderExecutionResult> {
   const logger = getLogger();
   const startTime = Date.now();
 
@@ -236,12 +243,15 @@ async function executeProvider(
     });
 
     return {
-      provider: provider.id,
-      success: normalized.length > 0,
-      duration_ms: durationMs,
-      result_count: normalized.length,
-      error: response.warnings.length > 0 ? response.warnings.join("; ") : undefined,
-      warnings: response.warnings,
+      attempt: {
+        provider: provider.id,
+        success: normalized.length > 0,
+        duration_ms: durationMs,
+        result_count: normalized.length,
+        error: response.warnings.length > 0 ? response.warnings.join("; ") : undefined,
+        warnings: response.warnings,
+      },
+      results: normalized,
     };
   } catch (err) {
     const durationMs = Date.now() - startTime;
@@ -254,11 +264,14 @@ async function executeProvider(
     });
 
     return {
-      provider: provider.id,
-      success: false,
-      duration_ms: durationMs,
-      result_count: 0,
-      error: message,
+      attempt: {
+        provider: provider.id,
+        success: false,
+        duration_ms: durationMs,
+        result_count: 0,
+        error: message,
+      },
+      results: [],
     };
   }
 }

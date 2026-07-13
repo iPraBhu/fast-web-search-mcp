@@ -22,7 +22,14 @@ export class RequestCoalescer<T> {
     const existing = this.inflight.get(key);
     if (existing) {
       existing.refCount++;
-      return existing.promise;
+      try {
+        return await existing.promise;
+      } finally {
+        existing.refCount--;
+        if (existing.refCount <= 0) {
+          this.inflight.delete(key);
+        }
+      }
     }
 
     const entry: CoalescerEntry<T> = {

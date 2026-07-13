@@ -36,9 +36,14 @@ export function registerFetchUrlTool(server: McpServer, config: AppConfig): void
     async (args) => {
       const logger = getLogger();
 
-      logger.info("fetch_url called", {
-        url: new URL(args.url).hostname,
-      });
+      let hostname = "unknown";
+      try {
+        hostname = new URL(args.url).hostname;
+      } catch {
+        // Use raw string if URL parsing fails
+      }
+
+      logger.info("fetch_url called", { url: hostname });
 
       // Validate input
       const parseResult = FetchUrlInputSchema.safeParse(args);
@@ -82,7 +87,7 @@ export function registerFetchUrlTool(server: McpServer, config: AppConfig): void
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        logger.error("fetch_url failed", { error: message, url: new URL(args.url).hostname });
+        logger.error("fetch_url failed", { error: message, url: hostname });
 
         return {
           content: [
